@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>ダーツ01 上がり目君</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #222;
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+    }
+    input, select, button {
+      font-size: 1.2em;
+      padding: 10px;
+      margin: 10px;
+      border-radius: 8px;
+      border: none;
+    }
+    #result {
+      margin-top: 20px;
+      font-size: 1.2em;
+      white-space: pre-wrap;
+    }
+    .finish {
+      color: #ffcc00;
+      font-weight: bold;
+    }
+    .highlight {
+      fill: yellow !important;
+      stroke: white;
+      stroke-width: 2;
+      filter: drop-shadow(0 0 5px #fff);
+    }
+    svg {
+      margin-top: 30px;
+      background: #111;
+      border-radius: 50%;
+      max-width: 90vw;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎯 ダーツ01 上がり目君</h1>
+  <input type="number" id="score" placeholder="残り点数" min="2" max="170">
+  <select id="mode">
+    <option value="double">ダブルアウト</option>
+    <option value="master">マスターアウト</option>
+  </select>
+  <button onclick="checkFinish()">チェック！</button>
+  <div id="result">ここに上がり目が表示されるよ！</div>
+
+<svg id="dartboard" viewBox="-250 -250 500 500" width="300" height="300">
+  <script>
+  const segmentOrder = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  const colors = {
+    double: ["#ff0000", "#008000"],
+    triple: ["#ff0000", "#008000"],
+    outerSingle: ["#000000", "#ffffff"],
+    innerSingle: ["#ffffff", "#000000"]
+  };
+
+  function polarToCartesian(r, angleDeg) {
+    const rad = angleDeg * Math.PI / 180;
+    return [r * Math.sin(rad), -r * Math.cos(rad)];
+  }
+
+  function arcPath(r1, r2, a1, a2) {
+    const [x1, y1] = polarToCartesian(r1, a1);
+    const [x2, y2] = polarToCartesian(r1, a2);
+    const [x3, y3] = polarToCartesian(r2, a2);
+    const [x4, y4] = polarToCartesian(r2, a1);
+    return `M${x1},${y1} A${r1},${r1} 0 0,1 ${x2},${y2} L${x3},${y3} A${r2},${r2} 0 0,0 ${x4},${y4} Z`;
+  }
+
+  function generateSegmentsAndNumbers() {
+    const board = document.getElementById("dartboard");
+
+    // セグメントグループ
+    const segGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    segGroup.setAttribute("id", "segments");
+    segGroup.setAttribute("transform", "rotate(-9)");
+
+    for (let i = 0; i < 20; i++) {
+      const angle = i * 18;
+      const num = segmentOrder[i];
+      const colorIndex = i % 2;
+
+      const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      group.setAttribute("id", `segment-${num}`);
+      group.setAttribute("transform", `rotate(${angle})`);
+
+      // ダブル
+      const d = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      d.setAttribute("d", arcPath(170, 180, 0, 18));
+      d.setAttribute("fill", colors.double[colorIndex]);
+      d.setAttribute("class", "double");
+      d.setAttribute("id", `D${num}`);
+      group.appendChild(d);
+
+      // アウターシングル
+      const s1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      s1.setAttribute("d", arcPath(110, 170, 0, 18));
+      s1.setAttribute("fill", colors.outerSingle[colorIndex]);
+      s1.setAttribute("class", "outer-single");
+      s1.setAttribute("id", `S${num}a`);
+      group.appendChild(s1);
+
+      // トリプル
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      t.setAttribute("d", arcPath(100, 110, 0, 18));
+      t.setAttribute("fill", colors.triple[colorIndex]);
+      t.setAttribute("class", "triple");
+      t.setAttribute("id", `T${num}`);
+      group.appendChild(t);
+
+      // インナーシングル
+      const s2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      s2.setAttribute("d", arcPath(20, 100, 0, 18));
+      s2.setAttribute("fill", colors.innerSingle[colorIndex]);
+      s2.setAttribute("class", "inner-single");
+      s2.setAttribute("id", `S${num}b`);
+      group.appendChild(s2);
+
+      segGroup.appendChild(group);
+    }
+
+    board.appendChild(segGroup);
+    // アウターブル
+        const s25 = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        s25.setAttribute("id", "S25");
+        s25.setAttribute("cx", "0");
+        s25.setAttribute("cy", "0");
+        s25.setAttribute("r", "20");
+        s25.setAttribute("fill", "red"); // ← ここで赤に！
+        s25.setAttribute("stroke", "white");
+        s25.setAttribute("stroke-width", "1");
+        board.appendChild(s25);
+
+        // インナーブル
+        const bull = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        bull.setAttribute("id", "Bull");
+        bull.setAttribute("cx", "0");
+        bull.setAttribute("cy", "0");
+        bull.setAttribute("r", "10");
+        bull.setAttribute("fill", "black");
+        bull.setAttribute("stroke", "white");
+        bull.setAttribute("stroke-width", "1");
+        board.appendChild(bull);
+
+
+    // 数字グループ
+    const numGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    numGroup.setAttribute("id", "numbers");
+    numGroup.setAttribute("font-size", "20");
+    numGroup.setAttribute("fill", "white");
+    numGroup.setAttribute("text-anchor", "middle");
+    numGroup.setAttribute("dominant-baseline", "middle");
+
+    for (let i = 0; i < 20; i++) {
+      const angle = (i * 18 - 90) * Math.PI / 180;
+      const radius = 200;
+      const x = radius * Math.cos(angle);
+      const y = radius * Math.sin(angle);
+
+      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("x", x.toFixed(2));
+      text.setAttribute("y", y.toFixed(2));
+      text.setAttribute("transform", `rotate(${i * 18}, ${x.toFixed(2)}, ${y.toFixed(2)})`);
+      text.textContent = segmentOrder[i];
+      numGroup.appendChild(text);
+    }
+
+    board.appendChild(numGroup);
+  }
+
+  window.addEventListener("DOMContentLoaded", generateSegmentsAndNumbers);
+</script>
+
+</svg>
+
+
+<script>
+  const finishes = {
+    master: {
+        180: ["T20", "T20", "T20"],
+        170: ["T20", "T20", "Bull"],
+        167: ["T20", "T19", "Bull"],
+        164: ["T20", "T18", "Bull"],
+        161: ["T20", "T17", "Bull"],
+        160: ["T20", "T20", "D20"],
+        158: ["T20", "T20", "D19"],
+        157: ["T20", "T19", "D20"],
+        156: ["T20", "T20", "D18"],
+        155: ["T20", "T19", "D19"],
+        154: ["T20", "T18", "D20"],
+        153: ["T20", "T19", "D18"],
+        152: ["T20", "T20", "D16"],
+        151: ["T20", "T17", "D20"],
+        150: ["T20", "T18", "D18"],
+        149: ["T20", "T19", "D16"],
+        148: ["T20", "T16", "D20"],
+        147: ["T20", "T17", "D18"],
+        146: ["T20", "T18", "D16"],
+        145: ["T20", "T15", "D20"],
+        144: ["T20", "T20", "D12"],
+        141: ["T20", "T19", "D12"],
+        120: ["T20", "20", "D20"],
+        100: ["T20", "D20"],
+        80: ["T20", "D10"],
+        60: ["20", "D20"],
+        50: ["Bull"],
+        40: ["D20"],
+        32: ["D16"],
+        24: ["D12"],
+        16: ["D8"],
+        8: ["D4"],
+        2: ["D1"]
+        },
+    double: {
+        170: ["T20", "T20", "Bull"],
+        167: ["T20", "T19", "Bull"],
+        164: ["T20", "T18", "Bull"],
+        161: ["T20", "T17", "Bull"],
+        160: ["T20", "T20", "D20"],
+        158: ["T20", "T20", "D19"],
+        157: ["T20", "T19", "D20"],
+        156: ["T20", "T20", "D18"],
+        155: ["T20", "T19", "D19"],
+        154: ["T20", "T18", "D20"],
+        153: ["T20", "T19", "D18"],
+        152: ["T20", "T20", "D16"],
+        151: ["T20", "T17", "D20"],
+        150: ["T20", "T18", "D18"],
+        149: ["T20", "T19", "D16"],
+        148: ["T20", "T16", "D20"],
+        147: ["T20", "T17", "D18"],
+        146: ["T20", "T18", "D16"],
+        145: ["T20", "T15", "D20"],
+        144: ["T20", "T20", "D12"],
+        141: ["T20", "T19", "D12"],
+        120: ["T20", "20", "D20"],
+        100: ["T20", "D20"],
+        80: ["T20", "D10"],
+        60: ["20", "D20"],
+        50: ["Bull"],
+        40: ["D20"],
+        32: ["D16"],
+        24: ["D12"],
+        16: ["D8"],
+        8: ["D4"],
+        2: ["D1"]
+        }
+    };
+ function checkFinish() {
+  const score = parseInt(document.getElementById("score").value);
+  const mode = document.getElementById("mode").value;
+  const result = document.getElementById("result");
+
+  if (isNaN(score) || score < 2 || score > 180) {
+    result.innerText = "2〜180の数字を入力してね！";
+    highlightTarget(null);
+    return;
+  }
+
+  const out = finishes[mode]?.[score]; // ← ここを修正！
+  if (out) {
+    const last = out[out.length - 1];
+    result.innerHTML = `おすすめ：<span class="finish">${out.join(" ")}</span>`;
+    highlightTarget(last);
+  } else {
+    result.innerText = "その点数では上がれないか、データがありません💦";
+    highlightTarget(null);
+  }
+}
+
+
+  function highlightTarget(label) {
+    document.querySelectorAll("#dartboard .highlight").forEach(el => {
+      el.classList.remove("highlight");
+    });
+    if (!label) return;
+    const target = document.getElementById(label);
+    if (target) {
+      target.classList.add("highlight");
+    }
+  }
+</script>
+</body>
+</html>
